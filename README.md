@@ -6,6 +6,14 @@ A Flask web app that turns an Excel or CSV file into OLAP-style analysis: upload
 
 Upload a spreadsheet (sales data, purchases, or any tabular data) and the app detects numeric and date columns, shows a 10-row preview, and lets you aggregate a measure grouped by one or more dimensions, drill down into the underlying rows with filters, and see a time series grouped by month, quarter or year.
 
+## How it works
+
+1. **Upload** — `POST /upload` saves the file under `uploads/` (sanitised with `secure_filename`) and reads it with pandas. The dataframe is kept in memory so drill-down can reach the original rows. Numeric columns are detected by dtype; date columns are detected by dtype, or by trying `pd.to_datetime` on each column and keeping it when any value parses. The response carries the column lists and a 10-row preview.
+2. **Aggregate** — `POST /aggregate` re-reads the saved file, coerces the measure to numeric, drops rows missing a dimension or the measure, then groups by the chosen dimensions (up to three) with the selected aggregation. The result column is named `{aggregation}_{measure}` (for example `sum_Sales`).
+3. **Time series** — when a date column is chosen, the same request buckets rows by Month, Quarter or Year and totals the metrics. Columns whose names contain "sale" or "purch" are picked up automatically as the sales and purchases series.
+4. **Drill-down** — Slice, Dice and Pivot filter the stored dataframe by column values and return up to the first 1000 matching rows.
+5. **Charts** — the frontend draws the aggregated table as a 3D scatter chart and the time series as a line chart with Plotly.js.
+
 ## Features
 
 - Upload Excel (`.xlsx`, `.xls`) or CSV files, up to 50 MB
