@@ -17,6 +17,11 @@ def detect_date_columns(df):
     for c in df.columns:
         if pd.api.types.is_datetime64_any_dtype(df[c]):
             date_cols.append(c)
+        elif pd.api.types.is_numeric_dtype(df[c]):
+            # Plain numbers are not dates: pd.to_datetime would read
+            # values like 2020 or 1500 as nanosecond timestamps and
+            # wrongly convert the whole numeric column to datetimes.
+            continue
         else:
             try:
                 parsed = pd.to_datetime(df[c], errors='coerce')
