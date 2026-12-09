@@ -52,6 +52,62 @@ Then open http://127.0.0.1:5000/ in your browser.
 4. Add a time series: choose a date column and a granularity — Month, Quarter or Year. Columns with "sale" or "purchase" in their name are picked up automatically for the time-series line chart.
 5. Drill down: use **Slice**, **Dice** and **Pivot** to filter the original rows by column values. Drill-down returns up to the first 1000 matching rows.
 
+## API reference
+
+The frontend talks to these same endpoints, so anything the UI can do is also scriptable with `curl` or any HTTP client. All endpoints return JSON.
+
+### `GET /`
+
+Serves the frontend (`templates/index.html`).
+
+### `POST /upload`
+
+Upload a file as multipart form data, with the file in the `file` field. The file is saved under `uploads/` and read with pandas; the dataframe is kept in memory so drill-down can reach the original rows.
+
+```bash
+curl -F "file=@sample_data.xlsx" http://127.0.0.1:5000/upload
+```
+
+Returns the saved filename, the full column list, the detected numeric and date columns, and a 10-row preview. For the included sample file the response looks like this (dates come back as strings):
+
+```json
+{
+  "filename": "sample_data.xlsx",
+  "columns": ["Date", "Region", "Product", "Sales", "Purchases", "Profit"],
+  "numeric_columns": ["Sales", "Purchases", "Profit"],
+  "date_columns": ["Date"],
+  "preview": [
+    { "Date": "Wed, 31 Jan 2024 00:00:00 GMT", "Region": "North", "Product": "Widget A", "Sales": 1200, "Purchases": 800, "Profit": 400 }
+  ]
+}
+```
+
+Errors (all HTTP 400): `no file part` when the request has no file, `no selected file` when the filename is empty, and `failed reading file: ...` when pandas cannot read the file.
+
+### `POST /aggregate`
+
+Send form fields: `filename` (required — the name returned by `/upload`), `dimensions` (required — comma-separated, up to three), `measure` (required — a numeric column), `agg` (optional, default `sum` — the UI offers `sum`, `count`, `mean`, `min` and `max`), `date_column` (optional) and `time_granularity` (`Month`, `Quarter` or `Year`; default `Month`).
+
+```bash
+curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
+  -F "measure=Sales" -F "agg=sum" http://127.0.0.1:5000/aggregate
+```
+
+Returns the grouped rows under `pivot` and the result column name under `measure_col` (for example `sum_Sales`). When a date column is given, the response also includes `timeseries` — the sales, purchases and measure columns totalled per period — or `timeseries_error` if the time series could not be built.
+
+Errors: `filename required`, `file not found on server`, `no dimensions provided` and `no measure provided` (400); `aggregation failed: ...` (500).
+
+### `POST /drilldown`
+
+Send a JSON body with a `filters` object mapping column names to values. Values match by equality; date columns accept `YYYY-MM-DD` values.
+
+```bash
+curl -X POST -H "Content-Type: application/json" \
+  -d '{"filters": {"Region": "North"}}' http://127.0.0.1:5000/drilldown
+```
+
+Returns up to the first 1000 matching rows from the most recently uploaded file. Returns `No data uploaded yet` (400) when no file has been uploaded in this run.
+
 ## Troubleshooting
 
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
@@ -67,6 +123,7 @@ Web-OLAP/
 │   └── index.html     # Frontend: upload form, OLAP controls, Plotly charts
 ├── static/
 │   └── style.css      # Frontend styling
+├── uploads/           # Created at runtime; uploaded files are stored here
 ├── requirements.txt   # Flask, pandas, openpyxl, numpy, werkzeug
 └── sample_data.xlsx   # Sample dataset to try the app with
 ```
