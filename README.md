@@ -8,7 +8,7 @@ Upload a spreadsheet (sales data, purchases, or any tabular data) and the app de
 
 ## How it works
 
-1. **Upload** — `POST /upload` saves the file under `uploads/` (sanitised with `secure_filename`) and reads it with pandas. The dataframe is kept in memory so drill-down can reach the original rows. Numeric columns are detected by dtype; date columns are detected by dtype, or by trying `pd.to_datetime` on each column and keeping it when any value parses. The response carries the column lists and a 10-row preview.
+1. **Upload** — `POST /upload` saves the file under `uploads/` (sanitised with `secure_filename`) and reads it with pandas. The dataframe is kept in memory so drill-down can reach the original rows. Numeric columns are detected by dtype; date columns are detected by dtype, or by trying `pd.to_datetime` on text columns and keeping a column when any value parses. Plain numeric columns are never treated as dates, so values like `2020` or `1500` are not misread as timestamps. The response carries the column lists and a 10-row preview.
 2. **Aggregate** — `POST /aggregate` re-reads the saved file, coerces the measure to numeric, drops rows missing a dimension or the measure, then groups by the chosen dimensions (up to three) with the selected aggregation. The result column is named `{aggregation}_{measure}` (for example `sum_Sales`).
 3. **Time series** — when a date column is chosen, the same request buckets rows by Month, Quarter or Year and totals the metrics. Columns whose names contain "sale" or "purch" are picked up automatically as the sales and purchases series.
 4. **Drill-down** — Slice, Dice and Pivot filter the stored dataframe by column values and return up to the first 1000 matching rows.
@@ -113,6 +113,14 @@ Returns up to the first 1000 matching rows from the most recently uploaded file.
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
 - **Upload fails or the file can't be read:** only `.xlsx`, `.xls` and `.csv` files are accepted, and files over 50 MB are rejected.
 - **Drill-down says "No data uploaded yet":** upload a file first — drill-down filters the rows of the most recently uploaded file.
+
+## Limitations
+
+- **Drill-down data is in memory only:** the uploaded dataframe is kept in `app.config` for the current run, so restarting the app clears it — drill-down then reports `No data uploaded yet` until you upload a file again. Aggregation is unaffected, because `/aggregate` re-reads the saved file from `uploads/` on disk.
+- **One file at a time for drill-down:** each upload replaces the stored dataframe, so drill-down always filters the most recently uploaded file.
+- **Same-name uploads overwrite:** uploading a file whose name already exists under `uploads/` replaces the saved copy.
+- **Files over 50 MB are rejected by Flask** with an HTTP 413 response, not a JSON error message.
+- **Single process, no accounts:** there is no login and no per-user storage — anyone with access to the running app sees the same uploaded files.
 
 ## Project structure
 
