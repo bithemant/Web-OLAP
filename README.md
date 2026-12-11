@@ -108,6 +108,16 @@ curl -X POST -H "Content-Type: application/json" \
 
 Returns up to the first 1000 matching rows from the most recently uploaded file. Returns `No data uploaded yet` (400) when no file has been uploaded in this run.
 
+## Preparing your data
+
+The app reads the first row as column names (pandas' default for both `read_csv` and `read_excel`), so keep one header row and one record per row below it — no merged title rows above the headers.
+
+- **Measure column:** values are coerced with `pd.to_numeric(..., errors='coerce')`, so text like `1,200` or `₹1200` becomes missing and that row is dropped from the aggregation. Store measures as plain numbers.
+- **Dimension columns:** rows missing a value in any chosen dimension (or in the measure) are dropped before grouping, so blank dimension cells silently exclude those rows from totals.
+- **Date column:** for the time series, values are parsed with `pd.to_datetime` and rows whose date cannot be parsed are excluded from the time series (they still count in the grouped aggregation). Use a consistent format such as `YYYY-MM-DD`.
+- **Sales / purchases series:** the first column whose name contains `sale` is used as the sales series and the first containing `purch` as purchases, so name those columns clearly (for example `Sales` and `Purchases`, as in `sample_data.xlsx`) and avoid extra columns that also contain those words.
+- **File type:** `.csv` files are read as CSV; anything else is read as Excel, so save spreadsheets as `.xlsx`/`.xls` and do not rename other formats to those extensions.
+
 ## Troubleshooting
 
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
