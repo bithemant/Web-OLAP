@@ -108,6 +108,13 @@ curl -X POST -H "Content-Type: application/json" \
 
 Returns up to the first 1000 matching rows from the most recently uploaded file. Returns `No data uploaded yet` (400) when no file has been uploaded in this run.
 
+## Reading the results
+
+- **Pivot rows are sorted by the dimensions:** the backend groups with pandas `groupby`, so rows come back ordered by the chosen dimension values, not by the size of the result. There is no "top N" or sort-by-measure option — scan the measure column (named like `sum_Sales`) for the largest groups.
+- **`count` counts usable rows:** rows whose measure is missing or non-numeric are dropped before grouping, so `count_<measure>` is the number of remaining rows in each group, not the raw number of rows in the file. `mean`, `min` and `max` are likewise computed over those remaining rows only.
+- **The time series always totals:** whatever aggregation you pick for the pivot, the time-series chart sums each metric per period. Each point is dated with the first day of its period (`YYYY-MM-DD`), and periods with no rows are simply absent — the line joins across the gap instead of dropping to zero.
+- **The 3D chart maps dimensions to axes:** the first dimension is X, the second is Y (or the first again when only one dimension is chosen) and the third is Z (or the row number when fewer than three are chosen); marker size follows the aggregated measure. With one dimension the chart is therefore a shape aid, not extra information — the pivot table holds the exact values.
+
 ## Preparing your data
 
 The app reads the first row as column names (pandas' default for both `read_csv` and `read_excel`), so keep one header row and one record per row below it — no merged title rows above the headers.
