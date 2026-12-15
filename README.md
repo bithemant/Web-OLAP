@@ -86,7 +86,7 @@ Errors (all HTTP 400): `no file part` when the request has no file, `no selected
 
 ### `POST /aggregate`
 
-Send form fields: `filename` (required — the name returned by `/upload`), `dimensions` (required — comma-separated, up to three), `measure` (required — a numeric column), `agg` (optional, default `sum` — the UI offers `sum`, `count`, `mean`, `min` and `max`), `date_column` (optional) and `time_granularity` (`Month`, `Quarter` or `Year`; default `Month`).
+Send form fields: `filename` (required — the name returned by `/upload`), `dimensions` (required — comma-separated, up to three), `measure` (required — a numeric column), `agg` (optional, default `sum` — the UI offers `sum`, `count`, `mean`, `min` and `max`), `date_column` (optional) and `time_granularity` (`Month`, `Quarter` or `Year`; default `Month` — any other value is treated as `Year`).
 
 ```bash
 curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
@@ -115,6 +115,15 @@ Returns up to the first 1000 matching rows from the most recently uploaded file.
 - **The time series always totals:** whatever aggregation you pick for the pivot, the time-series chart sums each metric per period. Each point is dated with the first day of its period (`YYYY-MM-DD`), and periods with no rows are simply absent — the line joins across the gap instead of dropping to zero.
 - **The 3D chart maps dimensions to axes:** the first dimension is X, the second is Y (or the first again when only one dimension is chosen) and the third is Z (or the row number when fewer than three are chosen); marker size follows the aggregated measure. With one dimension the chart is therefore a shape aid, not extra information — the pivot table holds the exact values.
 
+## Drill-down filter matching
+
+Filters are applied one after another, so multiple filters narrow the result (logical AND) rather than widening it. How a value matches depends on the column type:
+
+- **Text and numeric columns match as strings:** the backend compares `str(value)` against the column converted to text, so `{"Region": "North"}` matches exactly, including case. For numbers this means the formatting must match too — a cell stored as `1200.0` will not match a filter value of `1200`, because the cell's text form is `"1200.0"`. When in doubt, copy the value exactly as it appears in the preview.
+- **Date columns match the exact timestamp:** a `YYYY-MM-DD` filter value is parsed to midnight at the start of that day and compared for equality, so it only matches rows whose timestamp is exactly midnight. Rows with a time component (for example `2024-01-31 14:30`) will not match a date-only filter.
+- **Empty filters return everything (up to the cap):** sending `{"filters": {}}` returns the first 1000 rows of the most recently uploaded file, unfiltered.
+- **Unknown column names error:** filtering on a column that does not exist in the uploaded file returns HTTP 500 with the error message, rather than an empty result — check the column names from the `/upload` response first.
+
 ## Preparing your data
 
 The app reads the first row as column names (pandas' default for both `read_csv` and `read_excel`), so keep one header row and one record per row below it — no merged title rows above the headers.
@@ -128,7 +137,7 @@ The app reads the first row as column names (pandas' default for both `read_csv`
 ## Troubleshooting
 
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
-- **Upload fails or the file can't be read:** only `.xlsx`, `.xls` and `.csv` files are accepted, and files over 50 MB are rejected.
+- **Upload fails or the file can't be read:** there is no extension whitelist — `.csv` files are read as CSV and everything else is attempted as Excel, so an unreadable file fails with `failed reading file: ...`. Files over 50 MB are rejected.
 - **Drill-down says "No data uploaded yet":** upload a file first — drill-down filters the rows of the most recently uploaded file.
 
 ## Configuration and safety notes
