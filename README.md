@@ -11,8 +11,8 @@ Upload a spreadsheet (sales data, purchases, or any tabular data) and the app de
 1. **Upload** — `POST /upload` saves the file under `uploads/` (sanitised with `secure_filename`) and reads it with pandas. The dataframe is kept in memory so drill-down can reach the original rows. Numeric columns are detected by dtype; date columns are detected by dtype, or by trying `pd.to_datetime` on text columns and keeping a column when any value parses. Plain numeric columns are never treated as dates, so values like `2020` or `1500` are not misread as timestamps. The response carries the column lists and a 10-row preview.
 2. **Aggregate** — `POST /aggregate` re-reads the saved file, coerces the measure to numeric, drops rows missing a dimension or the measure, then groups by the chosen dimensions (up to three) with the selected aggregation. The result column is named `{aggregation}_{measure}` (for example `sum_Sales`).
 3. **Time series** — when a date column is chosen, the same request buckets rows by Month, Quarter or Year and totals the metrics. Columns whose names contain "sale" or "purch" are picked up automatically as the sales and purchases series.
-4. **Drill-down** — Slice, Dice and Pivot filter the stored dataframe by column values and return up to the first 1000 matching rows.
-5. **Charts** — the frontend draws the aggregated table as a 3D scatter chart and the time series as a line chart with Plotly.js.
+4. **Drill-down** — clicking a point in the 3D chart sends that point's dimension values to `POST /drilldown`, which filters the stored dataframe and returns up to the first 1000 matching rows.
+5. **Charts** — the frontend draws the aggregated table as a 3D scatter chart and the time series as a line chart with Plotly.js. The **Slice**, **Dice** and **Pivot** buttons above the 3D chart then reshape that chart in the browser (see "OLAP operations in the chart" below).
 
 ## Features
 
@@ -50,7 +50,7 @@ Then open http://127.0.0.1:5000/ in your browser.
 2. Upload a file: try the included `sample_data.xlsx`, or your own Excel (`.xlsx`, `.xls`) or CSV file (up to 50 MB). The app detects the numeric and date columns and shows a 10-row preview of your data.
 3. Build an analysis: pick up to three dimensions, a numeric measure and an aggregation (sum by default), then click **Build OLAP & Charts**. The aggregated table appears with a 3D scatter chart.
 4. Add a time series: choose a date column and a granularity — Month, Quarter or Year. Columns with "sale" or "purchase" in their name are picked up automatically for the time-series line chart.
-5. Drill down: use **Slice**, **Dice** and **Pivot** to filter the original rows by column values. Drill-down returns up to the first 1000 matching rows.
+5. Explore the chart: use **Slice**, **Dice** and **Pivot** above the 3D chart to filter or swap its axes, and click any 3D point to drill down into the original rows behind it (up to the first 1000 matching rows).
 
 ## API reference
 
@@ -123,6 +123,16 @@ Filters are applied one after another, so multiple filters narrow the result (lo
 - **Date columns match the exact timestamp:** a `YYYY-MM-DD` filter value is parsed to midnight at the start of that day and compared for equality, so it only matches rows whose timestamp is exactly midnight. Rows with a time component (for example `2024-01-31 14:30`) will not match a date-only filter.
 - **Empty filters return everything (up to the cap):** sending `{"filters": {}}` returns the first 1000 rows of the most recently uploaded file, unfiltered.
 - **Unknown column names error:** filtering on a column that does not exist in the uploaded file returns HTTP 500 with the error message, rather than an empty result — check the column names from the `/upload` response first.
+
+## OLAP operations in the chart
+
+After **Build OLAP & Charts** renders the 3D chart, an **OLAP Ops** bar appears above it with **Slice**, **Dice** and **Pivot** buttons. These three operations run entirely in the browser on the points already drawn — they do not call the backend, re-aggregate, or change the pivot table, the time-series chart, or the uploaded data:
+
+- **Slice** asks which axis to slice on (`x` or `y` — the first or second dimension), then which value to keep, listing the values currently on that axis. Only points whose value on that axis matches exactly (as text) stay on the chart. Cancelling either prompt, or entering an axis other than `x`/`y`, leaves the chart unchanged.
+- **Dice** asks for the X values to keep and the Y values to keep (comma-separated; leave either blank to ignore that axis), then an optional Z minimum and maximum. Note that Z is the third dimension (or the row number when fewer than three dimensions are chosen), not the aggregated measure — the measure only drives marker size and colour. Points whose Z is not numeric are kept regardless of the Z range.
+- **Pivot** swaps the X and Y axes of the chart, axis titles included. Clicking **Pivot** again swaps them back. Z is unchanged.
+
+Slice and Dice filter the chart as it currently stands, so applying them one after another narrows the points further each time. There is no reset button — click **Build OLAP & Charts** again to redraw the full chart from the aggregation. To see the raw rows behind a point, click the point itself: that sends its dimension values to `POST /drilldown` and lists the matching original rows below the charts.
 
 ## Preparing your data
 
