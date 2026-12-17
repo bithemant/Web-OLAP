@@ -101,6 +101,11 @@ def aggregate():
         return jsonify({'error':'no dimensions provided'}), 400
     if not measure:
         return jsonify({'error':'no measure provided'}), 400
+    if agg not in ('sum', 'count', 'mean', 'min', 'max'):
+        return jsonify({'error': f'unsupported aggregation: {agg}'}), 400
+    missing = [c for c in dimensions + [measure] if c not in df.columns]
+    if missing:
+        return jsonify({'error': f"unknown column(s): {', '.join(missing)}"}), 400
 
     # coerce measure numeric
     df[measure] = pd.to_numeric(df[measure], errors='coerce')

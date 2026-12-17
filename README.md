@@ -95,7 +95,7 @@ curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
 
 Returns the grouped rows under `pivot` and the result column name under `measure_col` (for example `sum_Sales`). When a date column is given, the response also includes `timeseries` — the sales, purchases and measure columns totalled per period — or `timeseries_error` if the time series could not be built.
 
-Errors: `filename required`, `file not found on server`, `no dimensions provided` and `no measure provided` (400); `aggregation failed: ...` (500).
+Errors: `filename required`, `file not found on server`, `no dimensions provided`, `no measure provided`, `unsupported aggregation: ...` (anything other than `sum`, `count`, `mean`, `min` or `max`) and `unknown column(s): ...` when a dimension or the measure is not a column in the file (all 400); `aggregation failed: ...` (500).
 
 ### `POST /drilldown`
 
