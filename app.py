@@ -164,7 +164,14 @@ def drilldown():
         return jsonify({'error': 'No data uploaded yet'}), 400
     try:
         payload = request.get_json(force=True)
+        if not isinstance(payload, dict):
+            return jsonify({'error': 'JSON object with a filters object required'}), 400
         filters = payload.get('filters', {})
+        if not isinstance(filters, dict):
+            return jsonify({'error': 'filters must be an object mapping column names to values'}), 400
+        unknown = [col for col in filters if col not in df.columns]
+        if unknown:
+            return jsonify({'error': f"unknown column(s): {', '.join(unknown)}"}), 400
         # Apply filters: equality-match
         filtered = df.copy()
         for col, val in filters.items():

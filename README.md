@@ -106,7 +106,7 @@ curl -X POST -H "Content-Type: application/json" \
   -d '{"filters": {"Region": "North"}}' http://127.0.0.1:5000/drilldown
 ```
 
-Returns up to the first 1000 matching rows from the most recently uploaded file. Returns `No data uploaded yet` (400) when no file has been uploaded in this run.
+Returns up to the first 1000 matching rows from the most recently uploaded file. Errors (all HTTP 400): `No data uploaded yet` when no file has been uploaded in this run, `unknown column(s): ...` when a filter names a column that is not in the uploaded file, and a clear message when the JSON body or its `filters` value is not an object.
 
 ## Reading the results
 
@@ -122,7 +122,7 @@ Filters are applied one after another, so multiple filters narrow the result (lo
 - **Text and numeric columns match as strings:** the backend compares `str(value)` against the column converted to text, so `{"Region": "North"}` matches exactly, including case. For numbers this means the formatting must match too — a cell stored as `1200.0` will not match a filter value of `1200`, because the cell's text form is `"1200.0"`. When in doubt, copy the value exactly as it appears in the preview.
 - **Date columns match the exact timestamp:** a `YYYY-MM-DD` filter value is parsed to midnight at the start of that day and compared for equality, so it only matches rows whose timestamp is exactly midnight. Rows with a time component (for example `2024-01-31 14:30`) will not match a date-only filter.
 - **Empty filters return everything (up to the cap):** sending `{"filters": {}}` returns the first 1000 rows of the most recently uploaded file, unfiltered.
-- **Unknown column names error:** filtering on a column that does not exist in the uploaded file returns HTTP 500 with the error message, rather than an empty result — check the column names from the `/upload` response first.
+- **Unknown column names error:** filtering on a column that does not exist in the uploaded file returns HTTP 400 with `unknown column(s): ...`, rather than an empty result — check the column names from the `/upload` response first.
 
 ## OLAP operations in the chart
 
