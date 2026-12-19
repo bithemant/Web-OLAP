@@ -104,6 +104,11 @@ def aggregate():
     if agg not in ('sum', 'count', 'mean', 'min', 'max'):
         return jsonify({'error': f'unsupported aggregation: {agg}'}), 400
     missing = [c for c in dimensions + [measure] if c not in df.columns]
+    if date_column and date_column not in df.columns:
+        # A mistyped date column used to be silently ignored: the request
+        # succeeded with no timeseries and no hint why. Report it like any
+        # other unknown column instead.
+        missing.append(date_column)
     if missing:
         return jsonify({'error': f"unknown column(s): {', '.join(missing)}"}), 400
 
