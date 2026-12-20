@@ -86,7 +86,7 @@ Errors (all HTTP 400): `no file part` when the request has no file, `no selected
 
 ### `POST /aggregate`
 
-Send form fields: `filename` (required — the name returned by `/upload`), `dimensions` (required — comma-separated, up to three), `measure` (required — a numeric column), `agg` (optional, default `sum` — the UI offers `sum`, `count`, `mean`, `min` and `max`), `date_column` (optional) and `time_granularity` (`Month`, `Quarter` or `Year`; default `Month` — any other value is treated as `Year`).
+Send form fields: `filename` (required — the name returned by `/upload`), `dimensions` (required — comma-separated, up to three), `measure` (required — a numeric column), `agg` (optional, default `sum` — the UI offers `sum`, `count`, `mean`, `min` and `max`), `date_column` (optional) and `time_granularity` (`Month`, `Quarter` or `Year`; default `Month` — any other value, including lowercase spellings, is rejected).
 
 ```bash
 curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
@@ -95,7 +95,7 @@ curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
 
 Returns the grouped rows under `pivot` and the result column name under `measure_col` (for example `sum_Sales`). When a date column is given, the response also includes `timeseries` — the sales, purchases and measure columns totalled per period — or `timeseries_error` if the time series could not be built.
 
-Errors: `filename required`, `file not found on server`, `no dimensions provided`, `no measure provided`, `unsupported aggregation: ...` (anything other than `sum`, `count`, `mean`, `min` or `max`) and `unknown column(s): ...` when a dimension, the measure or a given `date_column` is not a column in the file (all 400); `aggregation failed: ...` (500). A mistyped `date_column` is reported this way instead of silently returning a result with no time series.
+Errors: `filename required`, `file not found on server`, `no dimensions provided`, `no measure provided`, `unsupported aggregation: ...` (anything other than `sum`, `count`, `mean`, `min` or `max`), `unsupported time_granularity: ...` (anything other than `Month`, `Quarter` or `Year` — a mistyped value is rejected instead of silently returning yearly totals) and `unknown column(s): ...` when a dimension, the measure or a given `date_column` is not a column in the file (all 400); `aggregation failed: ...` (500). A mistyped `date_column` is reported this way instead of silently returning a result with no time series.
 
 ### `POST /drilldown`
 

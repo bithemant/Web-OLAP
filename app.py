@@ -103,6 +103,10 @@ def aggregate():
         return jsonify({'error':'no measure provided'}), 400
     if agg not in ('sum', 'count', 'mean', 'min', 'max'):
         return jsonify({'error': f'unsupported aggregation: {agg}'}), 400
+    if time_granularity not in ('Month', 'Quarter', 'Year'):
+        # Anything else used to fall through to the Year branch, so a
+        # mistyped granularity silently returned yearly totals.
+        return jsonify({'error': f'unsupported time_granularity: {time_granularity}'}), 400
     missing = [c for c in dimensions + [measure] if c not in df.columns]
     if date_column and date_column not in df.columns:
         # A mistyped date column used to be silently ignored: the request
