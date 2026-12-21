@@ -55,12 +55,15 @@ def upload():
     except Exception as e:
         return jsonify({'error': f'failed reading file: {e}'}), 400
 
-    # store dataframe in app config so drilldown can access original rows
-    app.config['DATAFRAME'] = df.copy()
-
     # detect numeric and date columns
     numeric_columns = df.select_dtypes(include=[np.number]).columns.tolist()
     date_columns, df = detect_date_columns(df)
+
+    # Store dataframe in app config so drilldown can access original rows.
+    # This must happen after detect_date_columns: storing the raw frame
+    # left CSV date columns as text, so a YYYY-MM-DD drilldown filter
+    # never matched dates the upload itself had detected and previewed.
+    app.config['DATAFRAME'] = df.copy()
     preview = df.head(10).fillna('').to_dict(orient='records')
     cols = df.columns.tolist()
 
