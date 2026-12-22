@@ -100,10 +100,18 @@ def aggregate():
     except Exception as e:
         return jsonify({'error': f'failed reading file: {e}'}), 400
 
+    # The UI fills every dimension dropdown with all columns, so the same
+    # dimension can be picked twice; groupby then fails with a 500
+    # ("cannot insert ..., already exists"). Keep each dimension once.
+    dimensions = list(dict.fromkeys(dimensions))
     if len(dimensions) == 0:
         return jsonify({'error':'no dimensions provided'}), 400
     if not measure:
         return jsonify({'error':'no measure provided'}), 400
+    if measure in dimensions:
+        # Grouping by a column and aggregating it at the same time hit the
+        # same 500; report it as the bad request it is instead.
+        return jsonify({'error': f'measure cannot also be a dimension: {measure}'}), 400
     if agg not in ('sum', 'count', 'mean', 'min', 'max'):
         return jsonify({'error': f'unsupported aggregation: {agg}'}), 400
     if time_granularity not in ('Month', 'Quarter', 'Year'):
