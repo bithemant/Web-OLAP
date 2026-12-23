@@ -198,11 +198,13 @@ def drilldown():
             # try to match types: if column is datetime, parse val
             if col in filtered.columns and pd.api.types.is_datetime64_any_dtype(filtered[col]):
                 # compare date part if val looks like YYYY-MM-DD
-                try:
-                    parsed = pd.to_datetime(val, errors='coerce')
-                    filtered = filtered[filtered[col] == parsed]
-                except Exception:
-                    filtered = filtered[filtered[col].astype(str) == str(val)]
+                parsed = pd.to_datetime(val, errors='coerce') if isinstance(val, str) else pd.NaT
+                if pd.isna(parsed):
+                    # An unparseable value used to become NaT, match no
+                    # rows and return [] with a 200, so a mistyped date
+                    # looked exactly like "no rows for that date".
+                    return jsonify({'error': f'invalid date value for column {col}: {val!r}'}), 400
+                filtered = filtered[filtered[col] == parsed]
             else:
                 filtered = filtered[filtered[col].astype(str) == str(val)]
         # return records (limit to first 1000 rows)
