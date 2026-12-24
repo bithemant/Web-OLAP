@@ -106,7 +106,7 @@ curl -X POST -H "Content-Type: application/json" \
   -d '{"filters": {"Region": "North"}}' http://127.0.0.1:5000/drilldown
 ```
 
-Returns up to the first 1000 matching rows from the most recently uploaded file. Errors (all HTTP 400): `No data uploaded yet` when no file has been uploaded in this run, `unknown column(s): ...` when a filter names a column that is not in the uploaded file, `invalid date value for column ...: ...` when a filter on a date column is not a parseable date string (instead of silently returning an empty list), and a clear message when the JSON body or its `filters` value is not an object.
+Returns up to the first 1000 matching rows from the most recently uploaded file. Errors (all HTTP 400): `No data uploaded yet` when no file has been uploaded in this run, `unknown column(s): ...` when a filter names a column that is not in the uploaded file, `invalid date value for column ...: ...` when a filter on a date column is not a parseable date string (instead of silently returning an empty list), `JSON object with a filters object required` when the body is empty, malformed JSON or not an object, and `filters must be an object mapping column names to values` when `filters` is not an object.
 
 ## Reading the results
 

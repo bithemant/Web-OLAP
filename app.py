@@ -183,7 +183,10 @@ def drilldown():
     if df is None:
         return jsonify({'error': 'No data uploaded yet'}), 400
     try:
-        payload = request.get_json(force=True)
+        # silent=True: an empty or malformed JSON body returns None here
+        # and gets the 400 below. Without it get_json raises BadRequest,
+        # which the except clause turned into a misleading 500.
+        payload = request.get_json(force=True, silent=True)
         if not isinstance(payload, dict):
             return jsonify({'error': 'JSON object with a filters object required'}), 400
         filters = payload.get('filters', {})
