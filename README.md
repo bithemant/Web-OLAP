@@ -82,7 +82,7 @@ Returns the saved filename, the full column list, the detected numeric and date 
 }
 ```
 
-Errors (all HTTP 400): `no file part` when the request has no file, `no selected file` when the filename is empty, and `failed reading file: ...` when pandas cannot read the file.
+Errors (all HTTP 400): `no file part` when the request has no file, `no selected file` when the filename is empty, `invalid filename` when the filename sanitises to nothing (for example a name made only of dots), and `failed reading file: ...` when pandas cannot read the file.
 
 ### `POST /aggregate`
 

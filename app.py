@@ -44,6 +44,11 @@ def upload():
     if f.filename == '':
         return jsonify({'error': 'no selected file'}), 400
     filename = secure_filename(f.filename)
+    if not filename:
+        # A name made only of stripped characters (e.g. "...") sanitises
+        # to empty, so the save path was the uploads folder itself and
+        # f.save crashed with IsADirectoryError (500).
+        return jsonify({'error': 'invalid filename'}), 400
     save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     f.save(save_path)
     # try read into pandas
