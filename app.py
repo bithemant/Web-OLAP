@@ -12,6 +12,13 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50 MB limit
 
+@app.errorhandler(413)
+def too_large(error):
+    # Without this, Flask answers an over-limit upload with its default
+    # HTML error page, even though every endpoint here returns JSON and
+    # the frontend expects an {'error': ...} body it can display.
+    return jsonify({'error': 'file too large (50 MB limit)'}), 413
+
 def detect_date_columns(df):
     date_cols = []
     for c in df.columns:

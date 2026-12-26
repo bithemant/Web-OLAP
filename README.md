@@ -82,7 +82,7 @@ Returns the saved filename, the full column list, the detected numeric and date 
 }
 ```
 
-Errors (all HTTP 400): `no file part` when the request has no file, `no selected file` when the filename is empty, `invalid filename` when the filename sanitises to nothing (for example a name made only of dots), and `failed reading file: ...` when pandas cannot read the file.
+Errors: `file too large (50 MB limit)` (HTTP 413, JSON like every other error here) when the upload exceeds 50 MB; otherwise all HTTP 400: `no file part` when the request has no file, `no selected file` when the filename is empty, `invalid filename` when the filename sanitises to nothing (for example a name made only of dots), and `failed reading file: ...` when pandas cannot read the file.
 
 ### `POST /aggregate`
 
@@ -147,7 +147,7 @@ The app reads the first row as column names (pandas' default for both `read_csv`
 ## Troubleshooting
 
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
-- **Upload fails or the file can't be read:** there is no extension whitelist — `.csv` files are read as CSV and everything else is attempted as Excel, so an unreadable file fails with `failed reading file: ...`. Files over 50 MB are rejected.
+- **Upload fails or the file can't be read:** there is no extension whitelist — `.csv` files are read as CSV and everything else is attempted as Excel, so an unreadable file fails with `failed reading file: ...`. Files over 50 MB are rejected with HTTP 413 and a JSON `file too large (50 MB limit)` error.
 - **Drill-down says "No data uploaded yet":** upload a file first — drill-down filters the rows of the most recently uploaded file.
 
 ## Configuration and safety notes
@@ -155,7 +155,7 @@ The app reads the first row as column names (pandas' default for both `read_csv`
 There is no settings file or environment variable to configure — the few knobs are constants at the top of `app.py`:
 
 - **Port and debug mode:** the app starts with `app.run(debug=True, port=5000)`. Debug mode enables Flask's auto-reloader and interactive debugger, which is convenient locally but must not be exposed on a public network. Before hosting it anywhere shared, set `debug=False` and serve it behind a proper WSGI server instead of the built-in development server.
-- **Upload size:** `MAX_CONTENT_LENGTH` is set to `50 * 1024 * 1024`, so uploads over 50 MB are rejected by Flask with HTTP 413.
+- **Upload size:** `MAX_CONTENT_LENGTH` is set to `50 * 1024 * 1024`, so uploads over 50 MB are rejected with HTTP 413 and a JSON `file too large (50 MB limit)` error.
 - **Upload folder:** files are saved under `uploads/` next to `app.py`; the folder is created automatically at startup (`os.makedirs(UPLOAD_FOLDER, exist_ok=True)`). Uploaded files are never deleted automatically, so clear `uploads/` yourself when you no longer need the data.
 - **Filenames:** uploaded names are passed through Werkzeug's `secure_filename` before saving, so path separators and other unsafe characters in a filename are stripped rather than used as-is.
 - **No authentication:** as noted under Limitations, there is no login — treat anyone who can reach the running app as able to upload files and read drill-down rows.
@@ -165,7 +165,7 @@ There is no settings file or environment variable to configure — the few knobs
 - **Drill-down data is in memory only:** the uploaded dataframe is kept in `app.config` for the current run, so restarting the app clears it — drill-down then reports `No data uploaded yet` until you upload a file again. Aggregation is unaffected, because `/aggregate` re-reads the saved file from `uploads/` on disk.
 - **One file at a time for drill-down:** each upload replaces the stored dataframe, so drill-down always filters the most recently uploaded file.
 - **Same-name uploads overwrite:** uploading a file whose name already exists under `uploads/` replaces the saved copy.
-- **Files over 50 MB are rejected by Flask** with an HTTP 413 response, not a JSON error message.
+- **Files over 50 MB are rejected** with an HTTP 413 JSON error (`file too large (50 MB limit)`).
 - **Single process, no accounts:** there is no login and no per-user storage — anyone with access to the running app sees the same uploaded files.
 
 ## Project structure
