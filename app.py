@@ -220,6 +220,17 @@ def drilldown():
                     # looked exactly like "no rows for that date".
                     return jsonify({'error': f'invalid date value for column {col}: {val!r}'}), 400
                 filtered = filtered[filtered[col] == parsed]
+            elif pd.api.types.is_numeric_dtype(filtered[col]) and not isinstance(val, bool):
+                # Numeric columns used to match as text, so a filter value
+                # of 1200 (what the chart sends for a clicked point) never
+                # matched a cell stored as 1200.0: "1200" != "1200.0", and
+                # drill-down silently returned no rows. Compare numbers
+                # as numbers instead.
+                try:
+                    number = float(val)
+                except (TypeError, ValueError):
+                    return jsonify({'error': f'invalid numeric value for column {col}: {val!r}'}), 400
+                filtered = filtered[filtered[col] == number]
             else:
                 filtered = filtered[filtered[col].astype(str) == str(val)]
         # return records (limit to first 1000 rows)
