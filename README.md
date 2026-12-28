@@ -93,7 +93,7 @@ curl -X POST -F "filename=sample_data.xlsx" -F "dimensions=Region" \
   -F "measure=Sales" -F "agg=sum" http://127.0.0.1:5000/aggregate
 ```
 
-Returns the grouped rows under `pivot` and the result column name under `measure_col` (for example `sum_Sales`). When a date column is given, the response also includes `timeseries` — the sales, purchases and measure columns totalled per period — or `timeseries_error` if the time series could not be built.
+Returns the grouped rows under `pivot` and the result column name under `measure_col` (for example `sum_Sales`). When a date column is given, the response also includes `timeseries` — the sales, purchases and measure columns totalled per period — or `timeseries_error` if the time series could not be built. That includes picking a column with no parseable dates as `date_column` (for example a text column): the pivot still returns, with `timeseries_error: "no parseable dates in column ..."` instead of an empty time series and a blank chart.
 
 Errors: `filename required`, `file not found on server`, `no dimensions provided`, `no measure provided`, `measure cannot also be a dimension: ...` (pick a different column for the measure than for the dimensions), `unsupported aggregation: ...` (anything other than `sum`, `count`, `mean`, `min` or `max`), `unsupported time_granularity: ...` (anything other than `Month`, `Quarter` or `Year` — a mistyped value is rejected instead of silently returning yearly totals) and `unknown column(s): ...` when a dimension, the measure or a given `date_column` is not a column in the file (all 400); `aggregation failed: ...` (500). A mistyped `date_column` is reported this way instead of silently returning a result with no time series. Choosing the same dimension twice is harmless — duplicates are dropped before grouping, so the result is grouped by that dimension once.
 
@@ -140,7 +140,7 @@ The app reads the first row as column names (pandas' default for both `read_csv`
 
 - **Measure column:** values are coerced with `pd.to_numeric(..., errors='coerce')`, so text like `1,200` or `₹1200` becomes missing and that row is dropped from the aggregation. Store measures as plain numbers.
 - **Dimension columns:** rows missing a value in any chosen dimension (or in the measure) are dropped before grouping, so blank dimension cells silently exclude those rows from totals.
-- **Date column:** for the time series, values are parsed with `pd.to_datetime` and rows whose date cannot be parsed are excluded from the time series (they still count in the grouped aggregation). Use a consistent format such as `YYYY-MM-DD`.
+- **Date column:** for the time series, values are parsed with `pd.to_datetime` and rows whose date cannot be parsed are excluded from the time series (they still count in the grouped aggregation). If no value in the chosen column parses as a date at all, the response carries `timeseries_error` naming the column instead of an empty time series. Use a consistent format such as `YYYY-MM-DD`.
 - **Sales / purchases series:** the first column whose name contains `sale` is used as the sales series and the first containing `purch` as purchases, so name those columns clearly (for example `Sales` and `Purchases`, as in `sample_data.xlsx`) and avoid extra columns that also contain those words.
 - **File type:** `.csv` files are read as CSV; anything else is read as Excel, so save spreadsheets as `.xlsx`/`.xls` and do not rename other formats to those extensions.
 

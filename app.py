@@ -161,6 +161,14 @@ def aggregate():
         try:
             df[date_column] = pd.to_datetime(df[date_column], errors='coerce')
             df_ts = df.dropna(subset=[date_column]).copy()
+            if df_ts.empty:
+                # A column with no parseable dates (e.g. a text column
+                # picked as the date column) used to return an empty
+                # timeseries with a 200, so the chart just stayed blank
+                # with no hint why. Report it in timeseries_error, the
+                # channel the frontend already has for this, and keep
+                # the pivot the request did compute.
+                raise ValueError(f'no parseable dates in column {date_column}')
             if time_granularity == 'Month':
                 df_ts['period'] = df_ts[date_column].dt.to_period('M').dt.to_timestamp()
             elif time_granularity == 'Quarter':
