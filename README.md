@@ -82,7 +82,7 @@ Returns the saved filename, the full column list, the detected numeric and date 
 }
 ```
 
-Errors: `file too large (50 MB limit)` (HTTP 413, JSON like every other error here) when the upload exceeds 50 MB; otherwise all HTTP 400: `no file part` when the request has no file, `no selected file` when the filename is empty, `invalid filename` when the filename sanitises to nothing (for example a name made only of dots), and `failed reading file: ...` when pandas cannot read the file.
+Errors: `file too large (50 MB limit)` (HTTP 413, JSON like every other error here) when the upload exceeds 50 MB; otherwise all HTTP 400: `no file part` when the request has no file, `no selected file` when the filename is empty, `invalid filename` when the filename sanitises to nothing (for example a name made only of dots), `unsupported file type: upload a .csv, .xlsx or .xls file` when the extension is not one of those three (rejected before anything is saved), and `failed reading file: ...` when pandas cannot read the file.
 
 ### `POST /aggregate`
 
@@ -142,12 +142,12 @@ The app reads the first row as column names (pandas' default for both `read_csv`
 - **Dimension columns:** rows missing a value in any chosen dimension (or in the measure) are dropped before grouping, so blank dimension cells silently exclude those rows from totals.
 - **Date column:** for the time series, values are parsed with `pd.to_datetime` and rows whose date cannot be parsed are excluded from the time series (they still count in the grouped aggregation). If no value in the chosen column parses as a date at all, the response carries `timeseries_error` naming the column instead of an empty time series. Use a consistent format such as `YYYY-MM-DD`.
 - **Sales / purchases series:** the first column whose name contains `sale` is used as the sales series and the first containing `purch` as purchases, so name those columns clearly (for example `Sales` and `Purchases`, as in `sample_data.xlsx`) and avoid extra columns that also contain those words.
-- **File type:** `.csv` files are read as CSV; anything else is read as Excel, so save spreadsheets as `.xlsx`/`.xls` and do not rename other formats to those extensions.
+- **File type:** only `.csv`, `.xlsx` and `.xls` uploads are accepted — `.csv` is read as CSV and `.xlsx`/`.xls` as Excel. Any other extension is rejected with `unsupported file type` before the file is saved, so do not rename other formats to those extensions.
 
 ## Troubleshooting
 
 - **Port 5000 already in use:** the app binds port 5000 (`app.run(debug=True, port=5000)` in `app.py`). Stop the other process using the port, or change the port in `app.py`.
-- **Upload fails or the file can't be read:** there is no extension whitelist — `.csv` files are read as CSV and everything else is attempted as Excel, so an unreadable file fails with `failed reading file: ...`. Files over 50 MB are rejected with HTTP 413 and a JSON `file too large (50 MB limit)` error.
+- **Upload fails or the file can't be read:** only `.csv`, `.xlsx` and `.xls` are accepted; any other extension fails with `unsupported file type: upload a .csv, .xlsx or .xls file` and nothing is saved. A file with an accepted extension that pandas still cannot read fails with `failed reading file: ...`. Files over 50 MB are rejected with HTTP 413 and a JSON `file too large (50 MB limit)` error.
 - **Drill-down says "No data uploaded yet":** upload a file first — drill-down filters the rows of the most recently uploaded file.
 
 ## Configuration and safety notes

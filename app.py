@@ -12,6 +12,9 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024  # 50 MB limit
 
+# Only these extensions are ever read: .csv as CSV, the rest as Excel.
+ALLOWED_EXTENSIONS = ('.csv', '.xlsx', '.xls')
+
 @app.errorhandler(413)
 def too_large(error):
     # Without this, Flask answers an over-limit upload with its default
@@ -56,6 +59,12 @@ def upload():
         # to empty, so the save path was the uploads folder itself and
         # f.save crashed with IsADirectoryError (500).
         return jsonify({'error': 'invalid filename'}), 400
+    if not filename.lower().endswith(ALLOWED_EXTENSIONS):
+        # Anything that was not .csv used to be saved under uploads/ and
+        # then attempted as Excel, so a .txt/.png upload left a junk file
+        # on disk and failed with a confusing pandas error. Reject it
+        # before saving, naming the formats the app actually reads.
+        return jsonify({'error': 'unsupported file type: upload a .csv, .xlsx or .xls file'}), 400
     save_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
     f.save(save_path)
     # try read into pandas
@@ -100,6 +109,10 @@ def aggregate():
 
     if not filename:
         return jsonify({'error':'filename required'}), 400
+    if not filename.lower().endswith(ALLOWED_EXTENSIONS):
+        # Same whitelist as /upload, so a file that could never have been
+        # uploaded is not read as Excel here either.
+        return jsonify({'error': 'unsupported file type: upload a .csv, .xlsx or .xls file'}), 400
     file_path = os.path.join(app.config['UPLOAD_FOLDER'], secure_filename(filename))
     if not os.path.exists(file_path):
         return jsonify({'error':'file not found on server'}), 400
