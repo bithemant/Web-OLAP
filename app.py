@@ -74,6 +74,14 @@ def upload():
         else:
             df = pd.read_excel(save_path)
     except Exception as e:
+        # The file was already saved above, so a corrupt .xlsx/.csv that
+        # pandas cannot read used to stay in uploads/ as junk (and a later
+        # /aggregate on that name failed the same way). Remove the
+        # unreadable copy; a cleanup failure must not mask the real error.
+        try:
+            os.remove(save_path)
+        except OSError:
+            pass
         return jsonify({'error': f'failed reading file: {e}'}), 400
 
     # detect numeric and date columns
