@@ -35,7 +35,15 @@ def detect_date_columns(df):
         else:
             try:
                 parsed = pd.to_datetime(df[c], errors='coerce')
-                if parsed.notna().sum() > 0:
+                # A single date-like cell used to convert the whole
+                # column, turning every other text value into NaT, so
+                # a notes column mentioning one date lost the rest of
+                # its text in the preview and drill-down. Only treat
+                # the column as dates when at least half of its
+                # non-empty values actually parse as dates.
+                values = df[c].dropna()
+                values = values[values.astype(str).str.strip() != '']
+                if len(values) and parsed.loc[values.index].notna().sum() * 2 >= len(values):
                     df[c] = parsed
                     date_cols.append(c)
             except Exception:
